@@ -25,6 +25,7 @@ PANEL_ID = 'CAMManagePanel'
 ANCHOR_CONTROL_ID = 'IronToolLibrary'  # native Tool Library button
 LEGACY_PANEL_ID = 'toolInventoryPanel'  # old custom Utilities panel, removed on load
 RESOURCE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'resources')
+HELP_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'help.html')
 
 # (cmd_id, name, tooltip, module, promoted, icon_folder)
 # A command MUST have an icon to be promotable to the ribbon - Fusion only shows
@@ -50,6 +51,7 @@ class _LazyCreated(adsk.core.CommandCreatedEventHandler):
 
     def notify(self, args):
         try:
+            args.command.helpFile = HELP_FILE
             module = importlib.import_module('.commands.' + self._module_name, _PKG)
             module.CreatedHandler().notify(args)
         except Exception:

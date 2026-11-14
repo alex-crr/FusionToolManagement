@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Tool Inventory - Help</title><style>body{font:15px/1.5 Segoe UI,Arial,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;color:#222}h1{font-size:22px}li{margin:6px 0}code{background:#eee;padding:1px 4px}</style></head><body>
+<h1>Tool Inventory</h1>
+<p>Shows Fusion tool library entries next to on-hand counts from a small inventory file, with low-stock warnings and CSV export.</p>
+<h2>How to use</h2>
+<ol>
+<li>Manufacture workspace, Milling tab, Manage panel: open <b>Tool Inventory Settings</b>.</li>
+<li>Choose the local tool library and the path of the inventory .json file. A new file is created if none exists.</li>
+<li>Click <b>View Inventory</b>. Filter by tool ID or name, group by type, and edit On Hand or Min Stock in place.</li>
+<li><b>Export to CSV</b> writes the current table.</li>
+</ol>
+<h2>Notes</h2>
+<ul>
+<li>Status per tool: OK, Low (below minimum) or Unstocked (never counted).</li>
+<li>The inventory file can live on a network share used by several workstations.</li>
+<li>Settings are stored under <code>%APPDATA%\Autodesk\ToolInventory</code> and survive updates.</li>
+</ul>
+<p>Support: <a href="mailto:alexandre@courri.eu">alexandre@courri.eu</a> or <a href="https://github.com/alex-crr/FusionToolManagement/issues">GitHub issues</a>.</p>
+</body></html>
