@@ -14,7 +14,8 @@ _ADDIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PALETTE_ID = branch_info.scoped_id('toolInventoryPalette', _ADDIN_DIR)
 PALETTE_TITLE = branch_info.label('Tool Inventory', _ADDIN_DIR)
 
-_handlers = []
+_execute_handler = None
+_html_handler = None
 
 
 def _report_error():
@@ -27,11 +28,7 @@ def _palette_url():
 
 
 def build_payload():
-    """Joined view of library tools and inventory counts, as sent to the UI.
-
-    The library is re-read live from Fusion on every call, so tools created
-    in the Fusion tool library dialog appear on the next Refresh.
-    """
+    """Joined view of library tools and inventory counts, as sent to the UI."""
     cfg = config_store.load()
     branch = branch_info.dev_branch(_ADDIN_DIR)
     if not cfg['library_name']:
@@ -60,11 +57,6 @@ def build_payload():
 
 
 class _HTMLEventHandler(adsk.core.HTMLEventHandler):
-    """Push-based protocol: the page fires events, Python answers with
-    sendInfoToHTML pushes. (HTMLEventArgs.returnData no longer reaches the
-    page in current Fusion builds - JS handler returns arrive back here as
-    'response' events, which we ignore.)"""
-
     def notify(self, args):
         try:
             html_args = adsk.core.HTMLEventArgs.cast(args)
@@ -89,10 +81,10 @@ class _HTMLEventHandler(adsk.core.HTMLEventHandler):
 
 class CreatedHandler(adsk.core.CommandCreatedEventHandler):
     def notify(self, args):
+        global _execute_handler
         try:
-            handler = _ShowExecuteHandler()
-            args.command.execute.add(handler)
-            _handlers.append(handler)
+            _execute_handler = _ShowExecuteHandler()
+            args.command.execute.add(_execute_handler)
         except Exception:
             _report_error()
 
@@ -106,8 +98,7 @@ class _ShowExecuteHandler(adsk.core.CommandEventHandler):
 
 
 def show(ui):
-    # Recreate on every open so the page is always freshly loaded (the
-    # webview caches the previous page across isVisible toggles).
+    global _html_handler
     palette = ui.palettes.itemById(PALETTE_ID)
     if palette:
         palette.deleteMe()
@@ -115,9 +106,8 @@ def show(ui):
         PALETTE_ID, PALETTE_TITLE, _palette_url(),
         True, True, True, 900, 480)
     palette.dockingState = adsk.core.PaletteDockingStates.PaletteDockStateRight
-    handler = _HTMLEventHandler()
-    palette.incomingFromHTML.add(handler)
-    _handlers.append(handler)
+    _html_handler = _HTMLEventHandler()
+    palette.incomingFromHTML.add(_html_handler)
     palette.isVisible = True
 
 
@@ -129,7 +119,9 @@ def refresh_if_open(ui):
 
 
 def stop(ui):
+    global _execute_handler, _html_handler
     palette = ui.palettes.itemById(PALETTE_ID)
     if palette:
         palette.deleteMe()
-    del _handlers[:]
+    _execute_handler = None
+    _html_handler = None

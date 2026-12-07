@@ -1,9 +1,4 @@
-"""Reads/writes the shared inventory sidecar JSON with optimistic file locking.
-
-Locking protocol (spec section 6): a `<file>.lock` sidecar holds hostname +
-timestamp. A lock younger than LOCK_STALE_SECONDS blocks the write; an older
-one is assumed to belong to a dead client and is overwritten. Reads never lock.
-"""
+"""Reads/writes the shared inventory sidecar JSON with optimistic file locking."""
 import json
 import os
 import socket
@@ -43,11 +38,7 @@ def read_inventory(path):
 
 
 def update_tool(path, tool_id, on_hand, min_stock):
-    """Read-modify-write a single tool's counts under the lock.
-
-    Returns the updated document. Raises LockHeldError if another
-    workstation holds a fresh lock.
-    """
+    """Read-modify-write a single tool's counts under the lock."""
     _acquire_lock(path)
     try:
         doc = read_inventory(path)
@@ -69,7 +60,28 @@ def _lock_path(path):
     return path + '.lock'
 
 
+def _lock_age_seconds(lock, content):
+    """Compute lock age from embedded UTC timestamp (avoids SMB mtime skew),
+    falling back to file mtime if unparseable."""
+    parts = content.strip().rsplit(None, 1)
+    if parts:
+        ts_str = parts[-1]
+        try:
+            if ts_str.endswith('Z'):
+                ts_str = ts_str[:-1] + '+00:00'
+            dt = datetime.fromisoformat(ts_str)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return (datetime.now(timezone.utc) - dt).total_seconds()
+        except ValueError:
+            pass
+    return time.time() - os.path.getmtime(lock)
+
+
 def _acquire_lock(path):
+    parent = os.path.dirname(os.path.abspath(path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     lock = _lock_path(path)
     for _ in range(2):
         try:
@@ -79,14 +91,14 @@ def _acquire_lock(path):
             return
         except FileExistsError:
             try:
-                age = time.time() - os.path.getmtime(lock)
                 with open(lock, 'r', encoding='utf-8') as f:
-                    holder = f.read().strip() or 'unknown'
+                    content = f.read()
+                holder = content.strip() or 'unknown'
+                age = _lock_age_seconds(lock, content)
             except OSError:
-                continue  # lock vanished between checks - retry creation
+                continue
             if age < LOCK_STALE_SECONDS:
                 raise LockHeldError(holder)
-            # Stale lock: dead-client recovery, take it over.
             try:
                 os.remove(lock)
             except OSError:
@@ -103,6 +115,20 @@ def _release_lock(path):
 
 def _write_atomic(path, doc):
     tmp = '%s.%s.tmp' % (path, os.getpid())
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, indent=2)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, indent=2)
+        for attempt in range(3):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 2:
+                    raise
+                time.sleep(0.05)
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass

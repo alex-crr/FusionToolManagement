@@ -2,7 +2,7 @@
 import json
 
 MM_PER_INCH = 25.4
-_INCH_UNITS = ('inches', 'inch')
+_INCH_UNITS = ('inches', 'inch', 'in')
 
 
 def read_library(path):
@@ -14,13 +14,7 @@ def read_library(path):
 
 
 def parse_tools(raw):
-    """Parse a list of HSM-format tool dicts -> (tools, skipped_count).
-
-    Each tool record: {id, product_id, name, type, diameter_mm, flutes}.
-    `guid` is the primary key (verified against real libraries); `product-id`
-    is kept separately for display. Tools with neither key are skipped.
-    Diameters are normalized to millimeters using the tool's `unit` field.
-    """
+    """Parse a list of HSM-format tool dicts -> (tools, skipped_count)."""
     tools = []
     skipped = 0
     for entry in raw:
@@ -34,14 +28,20 @@ def parse_tools(raw):
             continue
         geometry = entry.get('geometry') or {}
         diameter = geometry.get('DC')
-        if isinstance(diameter, (int, float)) and entry.get('unit') in _INCH_UNITS:
-            diameter *= MM_PER_INCH
+        is_num = isinstance(diameter, (int, float)) and not isinstance(diameter, bool)
+        if is_num:
+            unit = str(entry.get('unit') or '').strip().lower()
+            if unit in _INCH_UNITS:
+                diameter *= MM_PER_INCH
+            diameter_mm = round(diameter, 3)
+        else:
+            diameter_mm = None
         tools.append({
             'id': str(tool_id),
             'product_id': str(product_id),
             'name': entry.get('description') or str(product_id),
             'type': entry.get('type') or '',
-            'diameter_mm': round(diameter, 3) if isinstance(diameter, (int, float)) else None,
+            'diameter_mm': diameter_mm,
             'flutes': geometry.get('NOF'),
         })
     return tools, skipped

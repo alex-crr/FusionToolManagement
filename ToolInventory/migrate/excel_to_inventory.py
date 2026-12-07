@@ -1,22 +1,9 @@
 #!/usr/bin/env python3
-"""One-time migration: Excel inventory counts -> tool_inventory.json sidecar.
-
-Runs OUTSIDE Fusion (plain Python 3, stdlib only - the .xlsx is read directly
-as zip + XML, no openpyxl needed).
-
-Usage:
-    python excel_to_inventory.py --excel counts.xlsx --library shop_library.json
-                                 --output tool_inventory.json [--default-min-stock 1]
-                                 [--force]
-
-The script prompts to map Excel columns to the tool id and on-hand count.
-Excel ids are matched against both the library `guid` and `product-id`.
-Unmatched rows are printed for manual review. The Excel file is not modified.
-"""
+"""One-time migration: Excel inventory counts -> tool_inventory.json sidecar."""
 import argparse
 import json
+import math
 import os
-import re
 import socket
 import sys
 import zipfile
@@ -64,6 +51,8 @@ def _shared_strings(zf):
 def _first_sheet_path(zf):
     wb = ET.fromstring(zf.read('xl/workbook.xml'))
     sheet = wb.find('.//m:sheets/m:sheet', NS)
+    if sheet is None:
+        return 'xl/worksheets/sheet1.xml'
     rid = sheet.get('{%s}id' % NS['r'])
     rels = ET.fromstring(zf.read('xl/_rels/workbook.xml.rels'))
     for rel in rels:
@@ -113,9 +102,12 @@ def parse_count(raw):
     if not raw:
         return None
     try:
-        value = int(float(raw))
-    except ValueError:
+        f = float(raw)
+    except (ValueError, OverflowError):
         return None
+    if not math.isfinite(f) or not f.is_integer():
+        return None
+    value = int(f)
     return value if value >= 0 else None
 
 
@@ -153,6 +145,7 @@ def main():
 
     matched = {}
     unmatched = []
+    duplicates = []
     for row in data:
         excel_id = str(row[id_col]).strip()
         if not excel_id:
@@ -165,6 +158,8 @@ def main():
         if on_hand is None:
             unmatched.append('%s (bad count: %r)' % (excel_id, row[count_col]))
             continue
+        if guid in matched:
+            duplicates.append(excel_id)
         min_stock = (parse_count(row[min_col]) if min_col is not None else None)
         matched[guid] = {
             'on_hand': on_hand,
@@ -182,6 +177,10 @@ def main():
         json.dump(doc, f, indent=2)
 
     print('\nWrote %d tools to %s' % (len(matched), args.output))
+    if duplicates:
+        print('\n%d duplicate tool IDs overwritten (last row kept):' % len(duplicates))
+        for entry in duplicates:
+            print('  -', entry)
     if unmatched:
         print('\n%d Excel rows did NOT match any library tool - review manually:'
               % len(unmatched))

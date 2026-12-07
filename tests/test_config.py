@@ -27,7 +27,6 @@ class TestConfig(unittest.TestCase):
                 self.assertEqual(loaded["library_name"], "NewLib")
                 self.assertEqual(loaded["default_min_stock"], 3)
 
-    @unittest.expectedFailure
     def test_corrupt_json_falls_back_to_defaults(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg_path = os.path.join(tmp, "config.json")

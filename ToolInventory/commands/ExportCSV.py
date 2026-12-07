@@ -6,7 +6,7 @@ import adsk.core
 from ..core import csv_exporter
 from . import InventoryPanel
 
-_handlers = []
+_execute_handler = None
 
 
 def _report_error():
@@ -16,10 +16,10 @@ def _report_error():
 
 class CreatedHandler(adsk.core.CommandCreatedEventHandler):
     def notify(self, args):
+        global _execute_handler
         try:
-            handler = _ExecuteHandler()
-            args.command.execute.add(handler)
-            _handlers.append(handler)
+            _execute_handler = _ExecuteHandler()
+            args.command.execute.add(_execute_handler)
         except Exception:
             _report_error()
 
@@ -48,3 +48,8 @@ def _export():
         return
     csv_exporter.export_csv(dialog.filename, rows, payload.get('last_updated'))
     ui.messageBox('Exported %d tools to:\n%s' % (len(rows), dialog.filename))
+
+
+def stop(_ui):
+    global _execute_handler
+    _execute_handler = None

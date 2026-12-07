@@ -1,11 +1,4 @@
-"""Tool Inventory add-in entry point - registers the toolbar buttons and commands.
-
-Buttons live in the Manufacture workspace (CAMEnvironment) Milling tab, in the
-shared Manage panel (CAMManagePanel), right after the native Tool Library button.
-Only "View Inventory" is promoted; Export and Settings sit in the panel's
-expand/overflow flyout. (CAMManagePanel is shared, so they also show in the
-Utilities tab's Manage panel - same as the native Tool Library button.)
-"""
+"""Tool Inventory add-in entry point - registers the toolbar buttons and commands."""
 import importlib
 import os
 import sys
@@ -15,25 +8,18 @@ import adsk.core
 
 from .core import branch_info
 
-# Command modules are imported on first click, not here: the App Store requires
-# run() to finish in < 5 ms, and importing commands/ + core/ costs more than that.
-# Capture the package now: Fusion loads this file as a top-level module named
-# after its path, and clears __package__ once loading is done.
 _PKG = __package__ or __name__
 _ADDIN_DIR = os.path.dirname(os.path.abspath(__file__))
 
 WORKSPACE_ID = 'CAMEnvironment'
 TAB_ID = 'MillingTab'
 PANEL_ID = 'CAMManagePanel'
-ANCHOR_CONTROL_ID = 'IronToolLibrary'  # native Tool Library button
-LEGACY_PANEL_ID = 'toolInventoryPanel'  # old custom Utilities panel, removed on load
+ANCHOR_CONTROL_ID = 'IronToolLibrary'
+LEGACY_PANEL_ID = 'toolInventoryPanel'
 PALETTE_ID = branch_info.scoped_id('toolInventoryPalette', _ADDIN_DIR)
 RESOURCE_DIR = os.path.join(_ADDIN_DIR, 'resources')
 HELP_FILE = os.path.join(_ADDIN_DIR, 'help.html')
 
-# (cmd_id, name, tooltip, module, promoted, icon_folder)
-# A command MUST have an icon to be promotable to the ribbon - Fusion only shows
-# promoted commands that carry an icon resource (Ekins, Autodesk forums).
 _COMMANDS = [
     (branch_info.scoped_id('toolInventoryView', _ADDIN_DIR),
      branch_info.label('View Inventory', _ADDIN_DIR),
@@ -71,8 +57,10 @@ def run(_context):
     try:
         app = adsk.core.Application.get()
         ui = app.userInterface
-        _cleanup(ui)  # idempotent: a re-run must not stack duplicate handlers/inputs
+        _cleanup(ui)
         panel = _manage_panel(ui)
+        if not panel:
+            return
         anchor = ANCHOR_CONTROL_ID
         for cmd_id, name, tooltip, module, promoted, icon in _COMMANDS:
             cmd_def = ui.commandDefinitions.addButtonDefinition(
@@ -86,7 +74,7 @@ def run(_context):
                 control = panel.controls.addCommand(cmd_def)
             control.isPromotedByDefault = promoted
             control.isPromoted = promoted
-            anchor = cmd_id  # chain so order stays View, Export, Settings
+            anchor = cmd_id
     except Exception:
         if ui:
             ui.messageBox('Tool Inventory failed to start:\n'
@@ -106,10 +94,11 @@ def stop(_context):
 
 def _cleanup(ui):
     """Remove our controls, command defs and palette - safe to call repeatedly."""
-    panel_module = sys.modules.get(_PKG + '.commands.InventoryPanel')
-    if panel_module:
-        panel_module.stop(ui)  # also clears its handler list
-    else:
+    for mod_name in ('InventoryPanel', 'ExportCSV', 'Settings'):
+        mod = sys.modules.get(_PKG + '.commands.' + mod_name)
+        if mod and hasattr(mod, 'stop'):
+            mod.stop(ui)
+    if not sys.modules.get(_PKG + '.commands.InventoryPanel'):
         palette = ui.palettes.itemById(PALETTE_ID)
         if palette:
             palette.deleteMe()
@@ -133,8 +122,12 @@ def _cleanup(ui):
 
 def _manage_panel(ui):
     ws = ui.workspaces.itemById(WORKSPACE_ID)
-    tab = ws.toolbarTabs.itemById(TAB_ID) or ws.toolbarTabs.item(0)
-    return tab.toolbarPanels.itemById(PANEL_ID)
+    if not ws:
+        return None
+    tab = ws.toolbarTabs.itemById(TAB_ID) or (
+        ws.toolbarTabs.item(0) if ws.toolbarTabs.count > 0 else None
+    )
+    return tab.toolbarPanels.itemById(PANEL_ID) if tab else None
 
 
 def _existing_panel(ws, tab_id, panel_id):

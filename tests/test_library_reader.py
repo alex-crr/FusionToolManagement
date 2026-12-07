@@ -46,7 +46,6 @@ class TestLibraryReader(unittest.TestCase):
             self.assertEqual(tools[0]["id"], "P1")
             self.assertEqual(tools[0]["name"], "P1")
 
-    @unittest.expectedFailure
     def test_case_insensitive_inch_and_bool_diameter_ignored(self):
         raw = [
             {

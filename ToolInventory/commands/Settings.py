@@ -7,7 +7,7 @@ from ..core import config as config_store
 from ..core import live_library
 from . import InventoryPanel
 
-_handlers = []
+_execute_handler = None
 
 
 def _report_error():
@@ -17,6 +17,7 @@ def _report_error():
 
 class CreatedHandler(adsk.core.CommandCreatedEventHandler):
     def notify(self, args):
+        global _execute_handler
         try:
             cmd = args.command
             cfg = config_store.load()
@@ -31,9 +32,8 @@ class CreatedHandler(adsk.core.CommandCreatedEventHandler):
             inputs.addIntegerSpinnerCommandInput(
                 'defaultMinStock', 'Default min stock', 0, 9999, 1,
                 int(cfg['default_min_stock']))
-            handler = _ExecuteHandler()
-            cmd.execute.add(handler)
-            _handlers.append(handler)
+            _execute_handler = _ExecuteHandler()
+            cmd.execute.add(_execute_handler)
         except Exception:
             _report_error()
 
@@ -52,3 +52,8 @@ class _ExecuteHandler(adsk.core.CommandEventHandler):
                 adsk.core.Application.get().userInterface)
         except Exception:
             _report_error()
+
+
+def stop(_ui):
+    global _execute_handler
+    _execute_handler = None

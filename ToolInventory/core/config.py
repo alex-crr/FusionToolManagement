@@ -1,11 +1,4 @@
-"""User-local add-in configuration.
-
-Stored in the user's Autodesk app-data folder, NOT inside the add-in bundle, so
-settings survive add-in updates and re-installs (the App Store replaces the
-bundle's Contents/ on every update). A legacy config.json next to the code is
-still read as a fallback, which keeps dev installs working and migrates an
-existing config to the new location on the next save.
-"""
+"""User-local add-in configuration."""
 import json
 import os
 
@@ -33,8 +26,21 @@ def load():
     cfg = dict(DEFAULTS)
     path = CONFIG_PATH if os.path.exists(CONFIG_PATH) else _LEGACY_PATH
     if os.path.exists(path):
-        with open(path, 'r', encoding='utf-8') as f:
-            cfg.update(json.load(f))
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                cfg.update(data)
+        except (OSError, json.JSONDecodeError, ValueError, TypeError):
+            return dict(DEFAULTS)
+    try:
+        ms = cfg.get('default_min_stock', 1)
+        if isinstance(ms, bool) or int(ms) < 0:
+            cfg['default_min_stock'] = DEFAULTS['default_min_stock']
+        else:
+            cfg['default_min_stock'] = int(ms)
+    except (TypeError, ValueError):
+        cfg['default_min_stock'] = DEFAULTS['default_min_stock']
     return cfg
 
 

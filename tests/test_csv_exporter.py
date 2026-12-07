@@ -33,9 +33,8 @@ class TestCsvExporter(unittest.TestCase):
             self.assertEqual(reader[0]["tool_id"], "g-1")
             self.assertEqual(reader[1]["diameter_mm"], "")
 
-    @unittest.expectedFailure
-    def test_export_csv_includes_product_id(self):
-        tools = [{"id": "g-1", "product_id": "P-1", "name": "Endmill", "type": "flat", "diameter_mm": 6.0}]
+    def test_export_csv_includes_product_id_and_neutralizes_formulas(self):
+        tools = [{"id": "g-1", "product_id": "P-1", "name": "=CMD()", "type": "+flat", "diameter_mm": 6.0}]
         rows = csv_exporter.build_rows(tools, {"tools": {}}, default_min_stock=1)
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "out.csv")
@@ -43,6 +42,8 @@ class TestCsvExporter(unittest.TestCase):
             with open(out, "r", encoding="utf-8", newline="") as f:
                 reader = list(csv.DictReader(f))
             self.assertEqual(reader[0]["product_id"], "P-1")
+            self.assertEqual(reader[0]["name"], "'=CMD()")
+            self.assertEqual(reader[0]["type"], "'+flat")
 
 
 if __name__ == "__main__":

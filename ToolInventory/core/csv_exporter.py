@@ -1,20 +1,11 @@
-"""Joins tool definitions with inventory counts; builds table rows and CSV.
-
-The join produces the records shown in the palette and exported to CSV.
-A tool present in the library but absent from the sidecar gets on_hand=-1
-(UNSTOCKED), so a newly created library tool appears in the inventory
-immediately, flagged as not-yet-counted rather than empty.
-
-On-hand semantics: -1 = unstocked (never counted), 0 = none in the boxes
-(used up or in the machine), >0 = quantity currently in the boxes.
-"""
+"""Joins tool definitions with inventory counts; builds table rows and CSV."""
 import csv
 from datetime import datetime
 
 UNSTOCKED = -1
 
-COLUMNS = ['tool_id', 'name', 'type', 'diameter_mm', 'on_hand', 'min_stock',
-           'status', 'last_updated']
+COLUMNS = ['tool_id', 'product_id', 'name', 'type', 'diameter_mm',
+           'on_hand', 'min_stock', 'status', 'last_updated']
 
 STATUS_OK = 'OK'
 STATUS_LOW = 'LOW'
@@ -54,8 +45,14 @@ def default_filename():
     return datetime.now().strftime('tool_inventory_%Y%m%d_%H%M%S.csv')
 
 
+def _safe_csv_text(val):
+    if isinstance(val, str) and val.startswith(('=', '+', '@')):
+        return "'" + val
+    return val
+
+
 def export_csv(path, rows, last_updated):
-    """Exports all library tools, including uncounted ones (on_hand 0)."""
+    """Exports all library tools, including unstocked ones (on_hand -1)."""
     with open(path, 'w', encoding='utf-8', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction='ignore')
         writer.writeheader()
@@ -64,4 +61,6 @@ def export_csv(path, rows, last_updated):
             out['last_updated'] = last_updated or ''
             if out['diameter_mm'] is None:
                 out['diameter_mm'] = ''
+            for key in ('product_id', 'name', 'type'):
+                out[key] = _safe_csv_text(out.get(key, ''))
             writer.writerow(out)

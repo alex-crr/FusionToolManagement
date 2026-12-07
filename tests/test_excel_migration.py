@@ -66,7 +66,6 @@ class TestExcelMigration(unittest.TestCase):
         self.assertIsNone(excel_to_inventory.parse_count("-1"))
         self.assertIsNone(excel_to_inventory.parse_count("abc"))
 
-    @unittest.expectedFailure
     def test_parse_count_rejects_decimals_and_inf(self):
         self.assertIsNone(excel_to_inventory.parse_count("2.5"))
         self.assertIsNone(excel_to_inventory.parse_count("inf"))
