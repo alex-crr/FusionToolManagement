@@ -54,6 +54,13 @@
     white-space: nowrap;
     cursor: pointer;
   }
+  .branch-tag {
+    color: var(--low);
+    font-weight: 600;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+  }
   button {
     padding: 5px 14px;
     border: 1px solid var(--border-strong);
@@ -145,6 +152,7 @@
 </head>
 <body>
   <div class="toolbar">
+    <span id="branchTag" class="branch-tag hidden"></span>
     <input id="filter" type="text" placeholder="Filter by tool ID or name...">
     <label><input id="groupBy" type="checkbox" checked> Group by type</label>
     <button id="refreshBtn" title="Re-read library and inventory from disk">Refresh</button>
@@ -191,6 +199,11 @@
   }
 
   function applyPayload(payload) {
+    var bt = $('branchTag');
+    if (bt) {
+      bt.textContent = payload.branch ? '[' + payload.branch + ']' : '';
+      bt.classList.toggle('hidden', !payload.branch);
+    }
     if (payload.error) {
       $('message').textContent = payload.error;
       $('message').classList.remove('hidden');

@@ -13,29 +13,36 @@ import traceback
 
 import adsk.core
 
+from .core import branch_info
+
 # Command modules are imported on first click, not here: the App Store requires
 # run() to finish in < 5 ms, and importing commands/ + core/ costs more than that.
 # Capture the package now: Fusion loads this file as a top-level module named
 # after its path, and clears __package__ once loading is done.
 _PKG = __package__ or __name__
+_ADDIN_DIR = os.path.dirname(os.path.abspath(__file__))
 
 WORKSPACE_ID = 'CAMEnvironment'
 TAB_ID = 'MillingTab'
 PANEL_ID = 'CAMManagePanel'
 ANCHOR_CONTROL_ID = 'IronToolLibrary'  # native Tool Library button
 LEGACY_PANEL_ID = 'toolInventoryPanel'  # old custom Utilities panel, removed on load
-RESOURCE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'resources')
-HELP_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'help.html')
+PALETTE_ID = branch_info.scoped_id('toolInventoryPalette', _ADDIN_DIR)
+RESOURCE_DIR = os.path.join(_ADDIN_DIR, 'resources')
+HELP_FILE = os.path.join(_ADDIN_DIR, 'help.html')
 
 # (cmd_id, name, tooltip, module, promoted, icon_folder)
 # A command MUST have an icon to be promotable to the ribbon - Fusion only shows
 # promoted commands that carry an icon resource (Ekins, Autodesk forums).
 _COMMANDS = [
-    ('toolInventoryView', 'View Inventory',
+    (branch_info.scoped_id('toolInventoryView', _ADDIN_DIR),
+     branch_info.label('View Inventory', _ADDIN_DIR),
      'Open the tool inventory table.', 'InventoryPanel', True, 'view'),
-    ('toolInventoryExport', 'Export to CSV',
+    (branch_info.scoped_id('toolInventoryExport', _ADDIN_DIR),
+     branch_info.label('Export to CSV', _ADDIN_DIR),
      'Export the joined tool inventory to a CSV file.', 'ExportCSV', False, 'export'),
-    ('toolInventorySettings', 'Tool Inventory Settings',
+    (branch_info.scoped_id('toolInventorySettings', _ADDIN_DIR),
+     branch_info.label('Tool Inventory Settings', _ADDIN_DIR),
      'Configure tool library path, inventory path and defaults.', 'Settings', False, 'settings'),
 ]
 
@@ -103,7 +110,7 @@ def _cleanup(ui):
     if panel_module:
         panel_module.stop(ui)  # also clears its handler list
     else:
-        palette = ui.palettes.itemById('toolInventoryPalette')
+        palette = ui.palettes.itemById(PALETTE_ID)
         if palette:
             palette.deleteMe()
     ws = ui.workspaces.itemById(WORKSPACE_ID)

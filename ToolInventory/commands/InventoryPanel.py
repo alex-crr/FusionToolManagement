@@ -5,11 +5,14 @@ import traceback
 
 import adsk.core
 
+from ..core import branch_info
 from ..core import config as config_store
 from ..core import csv_exporter, inventory_store, live_library
 from . import EditCount
 
-PALETTE_ID = 'toolInventoryPalette'
+_ADDIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PALETTE_ID = branch_info.scoped_id('toolInventoryPalette', _ADDIN_DIR)
+PALETTE_TITLE = branch_info.label('Tool Inventory', _ADDIN_DIR)
 
 _handlers = []
 
@@ -20,8 +23,7 @@ def _report_error():
 
 
 def _palette_url():
-    addin_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(addin_dir, 'palette', 'inventory.html').replace('\\', '/')
+    return os.path.join(_ADDIN_DIR, 'palette', 'inventory.html').replace('\\', '/')
 
 
 def build_payload():
@@ -31,24 +33,29 @@ def build_payload():
     in the Fusion tool library dialog appear on the next Refresh.
     """
     cfg = config_store.load()
+    branch = branch_info.dev_branch(_ADDIN_DIR)
     if not cfg['library_name']:
         return {'error': 'No tool library selected - open Tool Inventory '
-                         'Settings and choose a local library.'}
+                         'Settings and choose a local library.',
+                'branch': branch}
     try:
         tools, skipped = live_library.read_local_library(cfg['library_name'])
     except Exception as e:
         return {'error': 'Could not read tool library "%s": %s'
-                         % (cfg['library_name'], e)}
+                         % (cfg['library_name'], e),
+                'branch': branch}
     try:
         inv = inventory_store.read_inventory(cfg['inventory_path'])
     except (OSError, ValueError) as e:
-        return {'error': 'Could not read inventory file: %s' % e}
+        return {'error': 'Could not read inventory file: %s' % e,
+                'branch': branch}
     return {
         'rows': csv_exporter.build_rows(tools, inv, cfg['default_min_stock']),
         'skipped': skipped,
         'library_name': cfg['library_name'],
         'last_updated': inv.get('last_updated'),
         'last_updated_by': inv.get('last_updated_by'),
+        'branch': branch,
     }
 
 
@@ -105,7 +112,7 @@ def show(ui):
     if palette:
         palette.deleteMe()
     palette = ui.palettes.add(
-        PALETTE_ID, 'Tool Inventory', _palette_url(),
+        PALETTE_ID, PALETTE_TITLE, _palette_url(),
         True, True, True, 900, 480)
     palette.dockingState = adsk.core.PaletteDockingStates.PaletteDockStateRight
     handler = _HTMLEventHandler()
